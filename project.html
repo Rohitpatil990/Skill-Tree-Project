@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Career Skill Tree - Your Educational Journey Planner</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            font-family: 'Poppins', sans-serif;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .skill-node {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .skill-node:hover {
+            transform: scale(1.1);
+        }
+        
+        .skill-node.locked {
+            opacity: 0.4;
+            filter: grayscale(100%);
+        }
+        
+        .skill-node.unlocked {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+        }
+        
+        .chat-bubble {
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+        
+        .tree-container {
+            min-height: 600px;
+            position: relative;
+            overflow: auto;
+        }
+        
+        .floating-badge {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            animation: bounce 1s infinite;
+        }
+        
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-10px); }
+            60% { transform: translateY(-5px); }
+        }
+        
+        .progress-ring {
+            transition: stroke-dasharray 0.5s ease-in-out;
+        }
+        
+        .modal {
+            backdrop-filter: blur(10px);
+        }
+        
+        .skill-tree-svg {
+            width: 100%;
+            height: 600px; /* Ensure the diagram is clearly visible */
+        }
+        
+        .tree-link {
+            stroke: #4338CA; /* Higher contrast indigo */
+            stroke-width: 3;
+            fill: none;
+            stroke-dasharray: 5,5;
+            animation: dash 1.2s linear infinite; /* restore animated linking */
+        }
+        
+        @keyframes dash {
+            to { stroke-dashoffset: -10; }
+        }
+        
+        .tree-node {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .tree-node:hover circle {
+            r: 35;
+            fill: #3B82F6;
+        }
+        
+        .notification {
+            transform: translateX(100%);
+            transition: transform 0.3s ease-in-out;
+        }
+        
+        .notification.show {
+            transform: translateX(0);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Navigation -->
+    <nav class="bg-white shadow-lg fixed w-full top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center space-x-2">
+                    <i class="fas fa-seedling text-2xl text-blue-600"></i>
+                    <h1 class="text-xl font-bold text-gray-800">Career Skill Tree</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-2 bg-blue-100 px-3 py-1 rounded-full">
+                        <i class="fas fa-star text-yellow-500"></i>
+                        <span id="userPoints" class="font-semibold text-blue-700">0 XP</span>
+                    </div>
+                    <div class="flex items-center space-x-2 bg-green-100 px-3 py-1 rounded-full">
+                        <i class="fas fa-trophy text-yellow-600"></i>
+                        <span id="userBadges" class="font-semibold text-green-700">0 Badges</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <div class="pt-20">
+        <!-- Welcome Section -->
+        <section id="welcomeSection" class="gradient-bg text-white py-16">
+            <div class="max-w-4xl mx-auto text-center px-4">
+                <h2 class="text-4xl font-bold mb-6">Welcome to Your Career Journey!</h2>
+                <p class="text-xl mb-8">Discover your perfect career path with our AI-powered interactive skill tree</p>
+                <button onclick="startJourney()" class="bg-white text-blue-600 px-8 py-3 rounded-full font-semibold text-lg hover:bg-gray-100 transition">
+                    <i class="fas fa-rocket mr-2"></i>Start Your Journey
+                </button>
+            </div>
+        </section>
+
+        <!-- Onboarding Questions -->
+        <section id="onboardingSection" class="hidden py-16 bg-white">
+            <div class="max-w-3xl mx-auto px-4">
+                <div class="bg-white rounded-lg shadow-xl p-8">
+                    <div class="mb-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-2xl font-bold text-gray-800">Let's Get to Know You</h3>
+                            <div class="flex items-center space-x-2">
+                                <div class="w-32 bg-gray-200 rounded-full h-2">
+                                    <div id="progressBar" class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                                </div>
+                                <span id="progressText" class="text-sm text-gray-600">1/5</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="questionContainer">
+                        <!-- Questions will be dynamically inserted here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Skill Tree Section -->
+        <section id="skillTreeSection" class="hidden py-16 bg-gradient-to-br from-blue-50 to-purple-50">
+            <div class="max-w-7xl mx-auto px-4">
+                <div class="text-center mb-8">
+                    <h3 class="text-3xl font-bold text-gray-800 mb-4">Your Career Skill Tree</h3>
+                    <p class="text-gray-600">Click on any node to explore career paths and requirements</p>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-xl p-6">
+                    <div id="treeContainer" class="tree-container">
+                        <svg id="skillTreeSVG" class="skill-tree-svg"></svg>
+                    </div>
+                </div>
+                
+                <!-- Career Info Panel -->
+                <div id="careerInfoPanel" class="hidden mt-8 bg-white rounded-lg shadow-xl p-6">
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div>
+                            <h4 id="careerTitle" class="text-2xl font-bold text-gray-800 mb-4"></h4>
+                            <div id="careerDescription" class="text-gray-600 mb-4"></div>
+                            <div id="eligibilityInfo" class="bg-blue-50 p-4 rounded-lg mb-4"></div>
+                            <div id="examInfo" class="bg-green-50 p-4 rounded-lg"></div>
+                        </div>
+                        <div>
+                            <div class="bg-yellow-50 p-4 rounded-lg mb-4">
+                                <h5 class="font-semibold text-gray-800 mb-2">Career Forecast</h5>
+                                <div id="salaryChart" style="height: 200px;">
+                                    <canvas id="salaryChartCanvas"></canvas>
+                                </div>
+                            </div>
+                            <div id="alternativePaths" class="bg-purple-50 p-4 rounded-lg"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Chatbot Section -->
+        <div id="chatbot" class="fixed bottom-4 right-4 z-50">
+            <div id="chatToggle" class="bg-blue-600 text-white w-14 h-14 rounded-full flex items-center justify-center cursor-pointer shadow-lg hover:bg-blue-700 transition">
+                <i class="fas fa-comments text-xl"></i>
+            </div>
+            
+            <div id="chatWindow" class="hidden absolute bottom-16 right-0 w-80 bg-white rounded-lg shadow-xl border">
+                <div class="bg-blue-600 text-white p-4 rounded-t-lg flex items-center justify-between">
+                    <h4 class="font-semibold">AI Career Counselor</h4>
+                    <i id="chatClose" class="fas fa-times cursor-pointer"></i>
+                </div>
+                <div id="chatMessages" class="h-64 overflow-y-auto p-4 space-y-3">
+                    <div class="chat-bubble bg-blue-100 p-3 rounded-lg">
+                        <p class="text-sm">Hi! I'm your AI career counselor. How can I help you today?</p>
+                    </div>
+                </div>
+                <div class="p-4 border-t">
+                    <div class="flex space-x-2">
+                        <input id="chatInput" type="text" placeholder="Ask me anything..." class="flex-1 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <button id="chatSend" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Achievement Notification -->
+    <div id="achievementNotification" class="notification fixed top-20 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg z-50">
+        <div class="flex items-center space-x-2">
+            <i class="fas fa-trophy"></i>
+            <span id="achievementText">Achievement Unlocked!</span>
+        </div>
+    </div>
+
+    <!-- Career Detail Modal -->
+    <div id="careerModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 modal">
+        <div class="bg-white rounded-lg shadow-xl max-w-4xl w-full mx-4 max-h-screen overflow-y-auto">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 id="modalTitle" class="text-2xl font-bold text-gray-800"></h3>
+                    <button id="closeModal" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+                <div id="modalContent" class="space-y-6">
+                    <!-- Modal content will be dynamically inserted -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Application State
+        let currentUser = {
+            name: '',
+            class10Marks: {},
+            selectedStream: '',
+            interests: [],
+            eligiblePaths: [],
+            points: 0,
+            badges: [],
+            currentQuestion: 0,
+            answers: {}
+        };
+
+        // Questions for onboarding
+        const questions = [
+            {
+                id: 'basicInfo',
+                question: "What's your name and which class are you currently in?",
+                type: 'text',
+                fields: [
+                    { name: 'name', placeholder: 'Your Name', type: 'text' },
+                    { name: 'currentClass', placeholder: 'Current Class (10th/11th/12th)', type: 'text' }
+                ]
+            },
+            {
+                id: 'marks',
+                question: "What are your Class 10th marks in these subjects?",
+                type: 'marks',
+                fields: [
+                    { name: 'mathematics', placeholder: 'Mathematics (%)', type: 'number' },
+                    { name: 'science', placeholder: 'Science (%)', type: 'number' },
+                    { name: 'english', placeholder: 'English (%)', type: 'number' },
+                    { name: 'socialScience', placeholder: 'Social Science (%)', type: 'number' }
+                ]
+            },
+            {
+                id: 'stream',
+                question: "Which stream interests you the most?",
+                type: 'choice',
+                options: [
+                    { value: 'science', label: 'Science (PCM/PCB)' },
+                    { value: 'commerce', label: 'Commerce' },
+                    { value: 'arts', label: 'Arts/Humanities' },
+                    { value: 'diploma', label: 'Diploma/Technical' }
+                ]
+            },
+            {
+                id: 'interests',
+                question: "What are your career interests? (Select multiple)",
+                type: 'multiple',
+                options: [
+                    { value: 'engineering', label: 'Engineering & Technology' },
+                    { value: 'medicine', label: 'Medicine & Healthcare' },
+                    { value: 'business', label: 'Business & Finance' },
+                    { value: 'arts', label: 'Arts & Design' },
+                    { value: 'law', label: 'Law & Legal' },
+                    { value: 'teaching', label: 'Teaching & Education' },
+                    { value: 'research', label: 'Research & Science' },
+                    { value: 'government', label: 'Government & Civil Services' }
+                ]
+            },
+            {
+                id: 'goals',
+                question: "What's your primary goal after Class 12th?",
+                type: 'choice',
+                options: [
+                    { value: 'college', label: 'Go to College/University' },
+                    { value: 'job', label: 'Get a Job' },
+                    { value: 'business', label: 'Start Own Business' },
+                    { value: 'competitive', label: 'Prepare for Competitive Exams' }
+                ]
+            }
+        ];
+
+        // Career data structure
+        const careerData = {
+            science: {
+                name: 'Science Stream',
+                icon: 'fas fa-atom',
+                eligibility: 'Min 60% in Class 10th with Science & Maths',
+                children: [
+                    {
+                        name: 'Engineering',
+                        icon: 'fas fa-cogs',
+                        eligibility: 'PCM with JEE/CET',
+                        exams: ['JEE Main', 'JEE Advanced', 'State CET'],
+                        salary: { entry: 300000, mid: 800000, senior: 1500000 },
+                        children: [
+                            { name: 'Computer Science', icon: 'fas fa-laptop-code' },
+                            { name: 'Mechanical', icon: 'fas fa-wrench' },
+                            { name: 'Electrical', icon: 'fas fa-bolt' },
+                            { name: 'Civil', icon: 'fas fa-building' }
+                        ]
+                    },
+                    {
+                        name: 'Medicine',
+                        icon: 'fas fa-stethoscope',
+                        eligibility: 'PCB with NEET',
+                        exams: ['NEET UG', 'AIIMS', 'State Medical'],
+                        salary: { entry: 400000, mid: 1200000, senior: 2500000 },
+                        children: [
+                            { name: 'MBBS', icon: 'fas fa-user-md' },
+                            { name: 'Dentistry', icon: 'fas fa-tooth' },
+                            { name: 'Pharmacy', icon: 'fas fa-pills' },
+                            { name: 'Nursing', icon: 'fas fa-heartbeat' }
+                        ]
+                    },
+                    {
+                        name: 'Architecture',
+                        icon: 'fas fa-drafting-compass',
+                        eligibility: 'PCM with NATA/JEE',
+                        exams: ['NATA', 'JEE Paper 2'],
+                        salary: { entry: 250000, mid: 600000, senior: 1200000 }
+                    }
+                ]
+            },
+            commerce: {
+                name: 'Commerce Stream',
+                icon: 'fas fa-chart-line',
+                eligibility: 'Min 55% in Class 10th with Maths',
+                children: [
+                    {
+                        name: 'Chartered Accountancy',
+                        icon: 'fas fa-calculator',
+                        eligibility: 'Class 12th Commerce',
+                        exams: ['CA Foundation', 'CA Intermediate', 'CA Final'],
+                        salary: { entry: 400000, mid: 1000000, senior: 2000000 }
+                    },
+                    {
+                        name: 'Business Management',
+                        icon: 'fas fa-briefcase',
+                        eligibility: 'Graduation + CAT/MAT',
+                        exams: ['CAT', 'MAT', 'XAT', 'SNAP'],
+                        salary: { entry: 600000, mid: 1500000, senior: 3000000 },
+                        children: [
+                            { name: 'MBA Finance', icon: 'fas fa-coins' },
+                            { name: 'MBA Marketing', icon: 'fas fa-bullhorn' },
+                            { name: 'MBA Operations', icon: 'fas fa-cogs' }
+                        ]
+                    },
+                    {
+                        name: 'Law',
+                        icon: 'fas fa-gavel',
+                        eligibility: 'Class 12th Any Stream',
+                        exams: ['CLAT', 'AILET', 'LSAT'],
+                        salary: { entry: 300000, mid: 800000, senior: 2000000 }
+                    }
+                ]
+            },
+            arts: {
+                name: 'Arts Stream',
+                icon: 'fas fa-palette',
+                eligibility: 'Min 50% in Class 10th',
+                children: [
+                    {
+                        name: 'Civil Services',
+                        icon: 'fas fa-landmark',
+                        eligibility: 'Graduation in Any Stream',
+                        exams: ['UPSC CSE', 'State PSC'],
+                        salary: { entry: 560000, mid: 1200000, senior: 2500000 }
+                    },
+                    {
+                        name: 'Journalism',
+                        icon: 'fas fa-newspaper',
+                        eligibility: 'Graduation + Entrance',
+                        exams: ['Various University Entrances'],
+                        salary: { entry: 250000, mid: 600000, senior: 1500000 }
+                    },
+                    {
+                        name: 'Design',
+                        icon: 'fas fa-paint-brush',
+                        eligibility: 'Class 12th + Portfolio',
+                        exams: ['NID', 'NIFT', 'UCEED'],
+                        salary: { entry: 300000, mid: 700000, senior: 1800000 }
+                    }
+                ]
+            },
+            diploma: {
+                name: 'Diploma/Technical',
+                icon: 'fas fa-tools',
+                eligibility: 'Class 10th Pass',
+                children: [
+                    {
+                        name: 'Engineering Diploma',
+                        icon: 'fas fa-hardhat',
+                        eligibility: 'Class 10th with Science',
+                        exams: ['State Diploma CET'],
+                        salary: { entry: 200000, mid: 500000, senior: 1000000 }
+                    },
+                    {
+                        name: 'IT Diploma',
+                        icon: 'fas fa-keyboard',
+                        eligibility: 'Class 10th Pass',
+                        exams: ['Various Institute Entrances'],
+                        salary: { entry: 250000, mid: 600000, senior: 1200000 }
+                    }
+                ]
+            }
+        };
+
+        // Initialize application
+        function initApp() {
+            setupEventListeners();
+            updateUserStats();
+        }
+
+        function setupEventListeners() {
+            // Chat functionality
+            document.getElementById('chatToggle').addEventListener('click', toggleChat);
+            document.getElementById('chatClose').addEventListener('click', toggleChat);
+            document.getElementById('chatSend').addEventListener('click', sendChatMessage);
+            document.getElementById('chatInput').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') sendChatMessage();
+            });
+
+            // Modal functionality
+            document.getElementById('closeModal').addEventListener('click', closeModal);
+        }
+
+        function startJourney() {
+            document.getElementById('welcomeSection').classList.add('hidden');
+            document.getElementById('onboardingSection').classList.remove('hidden');
+            showQuestion(0);
+        }
+
+        function showQuestion(index) {
+            if (index >= questions.length) {
+                completeOnboarding();
+                return;
+            }
+
+            const question = questions[index];
+            const container = document.getElementById('questionContainer');
+            
+            let html = `<div class="mb-6">
+                <h4 class="text-xl font-semibold text-gray-800 mb-4">${question.question}</h4>`;
+
+            if (question.type === 'text' || question.type === 'marks') {
+                html += '<div class="space-y-3">';
+                question.fields.forEach(field => {
+                    html += `<input type="${field.type}" name="${field.name}" placeholder="${field.placeholder}" 
+                             class="w-full border rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500">`;
+                });
+                html += '</div>';
+            } else if (question.type === 'choice') {
+                html += '<div class="space-y-3">';
+                question.options.forEach(option => {
+                    html += `<label class="flex items-center space-x-3 p-3 border rounded-lg cursor-pointer hover:bg-blue-50">
+                        <input type="radio" name="${question.id}" value="${option.value}" class="text-blue-600">
+                        <span>${option.label}</span>
+                    </label>`;
+                });
+                html += '</div>';
+            } else if (question.type === 'multiple') {
+                html += '<div class="grid grid-cols-2 gap-3">';
+                question.options.forEach(option => {
+                    html += `<label class="flex items-center space-x-3 p-3 border rounded-lg cursor-pointer hover:bg-blue-50">
+                        <input type="checkbox" name="${question.id}" value="${option.value}" class="text-blue-600">
+                        <span class="text-sm">${option.label}</span>
+                    </label>`;
+                });
+                html += '</div>';
+            }
+
+            html += `</div>
+                <div class="flex justify-between">
+                    <button onclick="prevQuestion()" class="px-6 py-2 text-gray-600 hover:text-gray-800 ${index === 0 ? 'invisible' : ''}">
+                        <i class="fas fa-arrow-left mr-2"></i>Previous
+                    </button>
+                    <button onclick="nextQuestion()" class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition">
+                        Next<i class="fas fa-arrow-right ml-2"></i>
+                    </button>
+                </div>`;
+
+            container.innerHTML = html;
+            updateProgress(index + 1);
+        }
+
+        function nextQuestion() {
+            // Collect answers from current question
+            const currentQuestionData = questions[currentUser.currentQuestion];
+            
+            if (currentQuestionData.type === 'text' || currentQuestionData.type === 'marks') {
+                currentQuestionData.fields.forEach(field => {
+                    const input = document.querySelector(`input[name="${field.name}"]`);
+                    if (input) {
+                        currentUser.answers[field.name] = input.value;
+                        if (field.name === 'name') currentUser.name = input.value;
+                        if (currentQuestionData.type === 'marks') {
+                            currentUser.class10Marks[field.name] = parseFloat(input.value) || 0;
+                        }
+                    }
+                });
+            } else if (currentQuestionData.type === 'choice') {
+                const selected = document.querySelector(`input[name="${currentQuestionData.id}"]:checked`);
+                if (selected) {
+                    currentUser.answers[currentQuestionData.id] = selected.value;
+                    if (currentQuestionData.id === 'stream') {
+                        currentUser.selectedStream = selected.value;
+                    }
+                }
+            } else if (currentQuestionData.type === 'multiple') {
+                const selected = document.querySelectorAll(`input[name="${currentQuestionData.id}"]:checked`);
+                currentUser.answers[currentQuestionData.id] = Array.from(selected).map(el => el.value);
+                if (currentQuestionData.id === 'interests') {
+                    currentUser.interests = Array.from(selected).map(el => el.value);
+                }
+            }
+
+            currentUser.currentQuestion++;
+            showQuestion(currentUser.currentQuestion);
+        }
+
+        function prevQuestion() {
+            if (currentUser.currentQuestion > 0) {
+                currentUser.currentQuestion--;
+                showQuestion(currentUser.currentQuestion);
+            }
+        }
+
+        function updateProgress(step) {
+            const progress = (step / questions.length) * 100;
+            document.getElementById('progressBar').style.width = progress + '%';
+            document.getElementById('progressText').textContent = `${step}/${questions.length}`;
+        }
+
+        function completeOnboarding() {
+            // Award points for completing onboarding
+            awardPoints(100, 'Completed Profile Setup');
+            
+            // Determine eligible paths
+            determineEligibility();
+            
+            // Show skill tree
+            document.getElementById('onboardingSection').classList.add('hidden');
+            document.getElementById('skillTreeSection').classList.remove('hidden');
+            
+            // Create skill tree visualization
+            createSkillTree();
+            
+            // Show achievement
+            showAchievement('Profile Complete!', 'You\'ve unlocked the Career Skill Tree!');
+        }
+
+        function determineEligibility() {
+            const marks = currentUser.class10Marks;
+            const avgMarks = (marks.mathematics + marks.science + marks.english + marks.socialScience) / 4;
+            
+            currentUser.eligiblePaths = [];
+            
+            // Science eligibility
+            if (marks.mathematics >= 60 && marks.science >= 60 && avgMarks >= 60) {
+                currentUser.eligiblePaths.push('science');
+            }
+            
+            // Commerce eligibility
+            if (marks.mathematics >= 55 && avgMarks >= 55) {
+                currentUser.eligiblePaths.push('commerce');
+            }
+            
+            // Arts eligibility (generally open to all)
+            if (avgMarks >= 50) {
+                currentUser.eligiblePaths.push('arts');
+            }
+            
+            // Diploma eligibility
+            if (avgMarks >= 45) {
+                currentUser.eligiblePaths.push('diploma');
+            }
+        }
+
+        // Prepare and render the skill tree (improved visibility and spacing)
+        function createSkillTree() {
+            const container = document.getElementById('treeContainer');
+            const svgEl = document.getElementById('skillTreeSVG');
+
+            // Clear previous content
+            d3.select(svgEl).selectAll('*').remove();
+
+            const containerWidth = container.clientWidth;
+            const baseHeight = 600; // baseline height
+
+            const svg = d3
+                .select(svgEl)
+                .attr('preserveAspectRatio', 'xMidYMid meet');
+
+            // Zoom and pan for large trees
+            const zoomGroup = svg.append('g');
+            svg.call(
+                d3.zoom().scaleExtent([0.6, 2]).on('zoom', (event) => {
+                    zoomGroup.attr('transform', event.transform);
+                })
+            );
+
+            const rootData = {
+                name: `Welcome ${currentUser.name || ''}`.trim() || 'Welcome!',
+                icon: 'fas fa-user',
+                children: Object.entries(careerData).map(([key, career]) => {
+                    const isEligible = currentUser.eligiblePaths.includes(key);
+                    return {
+                        name: career.name,
+                        icon: career.icon,
+                        id: key,
+                        eligible: isEligible,
+                        children: (career.children || []).map((child) => ({
+                            name: child.name,
+                            icon: child.icon,
+                            parentId: key,
+                            eligible: isEligible,
+                            data: child,
+                        })),
+                    };
+                }),
+            };
+
+            const root = d3.hierarchy(rootData);
+
+            // Layout with generous spacing for readability
+            const treeLayout = d3.tree().nodeSize([90, 220]);
+            treeLayout(root);
+
+            // Compute extents so nothing is clipped
+            const nodes = root.descendants();
+            const minX = d3.min(nodes, (d) => d.x);
+            const maxX = d3.max(nodes, (d) => d.x);
+            const minY = d3.min(nodes, (d) => d.y);
+            const maxY = d3.max(nodes, (d) => d.y);
+            const padX = 90;
+            const padY = 120;
+
+            const vbWidth = Math.max(containerWidth, maxY - minY + padY * 2);
+            const vbHeight = Math.max(baseHeight, maxX - minX + padX * 2);
+            svg.attr('viewBox', `0 0 ${vbWidth} ${vbHeight}`);
+
+            // Translate so the minimums are padded inside the viewBox
+            const yOffset = -minY + padY;
+            const xOffset = -minX + padX;
+
+            // Links
+            zoomGroup
+                .selectAll('.tree-link')
+                .data(root.links())
+                .enter()
+                .append('path')
+                .attr('class', 'tree-link')
+                .attr(
+                    'd',
+                    d3
+                        .linkHorizontal()
+                        .x((d) => d.y + yOffset)
+                        .y((d) => d.x + xOffset)
+                );
+
+            // Nodes
+            const nodeGroups = zoomGroup
+                .selectAll('.tree-node')
+                .data(root.descendants())
+                .enter()
+                .append('g')
+                .attr('class', 'tree-node')
+                .attr('transform', (d) => `translate(${d.y + yOffset}, ${d.x + xOffset})`);
+
+            nodeGroups
+                .append('circle')
+                .attr('r', 32)
+                .attr('fill', (d) => {
+                    if (d.depth === 0) return '#1D4ED8'; // stronger blue for root
+                    if (d.data.eligible === false) return '#9CA3AF';
+                    return d.data.eligible ? '#059669' : '#F59E0B';
+                })
+                .attr('stroke', '#ffffff')
+                .attr('stroke-width', 3);
+
+            nodeGroups
+                .append('foreignObject')
+                .attr('width', 64)
+                .attr('height', 64)
+                .attr('x', -32)
+                .attr('y', -32)
+                .html((d) =>
+                    `<div class="w-full h-full flex items-center justify-center ${
+                        d.depth === 0 ? 'text-white' : 'text-white'
+                    }">
+                        <i class="${d.data.icon} text-xl"></i>
+                    </div>`
+                );
+
+            nodeGroups
+                .append('text')
+                .attr('y', 52)
+                .attr('text-anchor', 'middle')
+                .attr('fill', '#111827')
+                .attr('font-size', 12)
+                .attr('font-weight', 600)
+                .text((d) => d.data.name);
+
+            // Click handling
+            nodeGroups.on('click', function (event, d) {
+                if (d.depth > 0) {
+                    showCareerDetails(d.data);
+                }
+            });
+        }
+
+        function showCareerDetails(careerNode) {
+            if (!careerNode.eligible && careerNode.parentId) {
+                showAlternativePaths(careerNode);
+                return;
+            }
+            
+            // Award points for exploring career
+            awardPoints(20, `Explored ${careerNode.name}`);
+            
+            const panel = document.getElementById('careerInfoPanel');
+            panel.classList.remove('hidden');
+            
+            document.getElementById('careerTitle').textContent = careerNode.name;
+            document.getElementById('careerDescription').innerHTML = getCareerDescription(careerNode);
+            document.getElementById('eligibilityInfo').innerHTML = getEligibilityInfo(careerNode);
+            document.getElementById('examInfo').innerHTML = getExamInfo(careerNode);
+            document.getElementById('alternativePaths').innerHTML = getAlternativePaths(careerNode);
+            
+            // Create salary chart if data exists
+            if (careerNode.data && careerNode.data.salary) {
+                createSalaryChart(careerNode.data.salary);
+            }
+            
+            // Scroll to panel
+            panel.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function getCareerDescription(career) {
+            const descriptions = {
+                'Engineering': 'Engineering involves applying scientific and mathematical principles to design, build, and maintain structures, machines, systems, and processes.',
+                'Medicine': 'Medicine is the field of health and healing that includes diagnosis, treatment, and prevention of disease, illness, injury, and other physical and mental impairments.',
+                'Chartered Accountancy': 'Chartered Accountancy involves auditing, taxation, financial reporting, and advisory services for businesses and individuals.',
+                'Civil Services': 'Civil Services involves working in government administration, policy implementation, and public service delivery.',
+                'Architecture': 'Architecture combines art and science to design buildings and structures that are both functional and aesthetically pleasing.'
+            };
+            return descriptions[career.name] || 'A rewarding career path with excellent growth opportunities.';
+        }
+
+        function getEligibilityInfo(career) {
+            let html = '<h5 class="font-semibold text-blue-800 mb-2"><i class="fas fa-check-circle mr-2"></i>Eligibility Requirements</h5>';
+            
+            if (career.data && career.data.eligibility) {
+                html += `<p class="text-sm">${career.data.eligibility}</p>`;
+            }
+            
+            if (career.eligible) {
+                html += '<p class="text-green-600 text-sm mt-2"><i class="fas fa-thumbs-up mr-1"></i>You meet the eligibility criteria!</p>';
+            } else {
+                html += '<p class="text-red-600 text-sm mt-2"><i class="fas fa-exclamation-triangle mr-1"></i>You may need to improve your marks or consider alternatives.</p>';
+            }
+            
+            return html;
+        }
+
+        function getExamInfo(career) {
+            let html = '<h5 class="font-semibold text-green-800 mb-2"><i class="fas fa-graduation-cap mr-2"></i>Required Exams</h5>';
+            
+            if (career.data && career.data.exams) {
+                html += '<ul class="text-sm space-y-1">';
+                career.data.exams.forEach(exam => {
+                    html += `<li><i class="fas fa-arrow-right mr-2 text-green-600"></i>${exam}</li>`;
+                });
+                html += '</ul>';
+            } else {
+                html += '<p class="text-sm">Check with specific institutions for entrance requirements.</p>';
+            }
+            
+            return html;
+        }
+
+        function getAlternativePaths(career) {
+            let html = '<h5 class="font-semibold text-purple-800 mb-2"><i class="fas fa-route mr-2"></i>Alternative Paths</h5>';
+            
+            if (!career.eligible) {
+                html += '<ul class="text-sm space-y-1">';
+                html += '<li><i class="fas fa-arrow-right mr-2 text-purple-600"></i>Improve marks through supplementary exams</li>';
+                html += '<li><i class="fas fa-arrow-right mr-2 text-purple-600"></i>Consider diploma courses</li>';
+                html += '<li><i class="fas fa-arrow-right mr-2 text-purple-600"></i>Explore related fields with lower requirements</li>';
+                html += '</ul>';
+            } else {
+                html += '<p class="text-sm">Explore related careers in the skill tree for more options!</p>';
+            }
+            
+            return html;
+        }
+
+        function createSalaryChart(salaryData) {
+            const ctx = document.getElementById('salaryChartCanvas').getContext('2d');
+            
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Entry Level', 'Mid Level', 'Senior Level'],
+                    datasets: [{
+                        label: 'Salary (₹ per year)',
+                        data: [salaryData.entry, salaryData.mid, salaryData.senior],
+                        backgroundColor: ['#3B82F6', '#10B981', '#F59E0B'],
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '₹' + (value / 100000) + 'L';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function showAlternativePaths(career) {
+            const modalTitle = document.getElementById('modalTitle');
+            const modalContent = document.getElementById('modalContent');
+            const modal = document.getElementById('careerModal');
+            
+            modalTitle.textContent = `Alternative Paths for ${career.name}`;
+            
+            modalContent.innerHTML = `
+                <div class="bg-yellow-50 p-4 rounded-lg mb-4">
+                    <h4 class="font-semibold text-yellow-800 mb-2">
+                        <i class="fas fa-exclamation-circle mr-2"></i>Eligibility Requirements Not Met
+                    </h4>
+                    <p class="text-yellow-700">Based on your current profile, you may not meet the direct requirements for this path. Here are some alternatives:</p>
+                </div>
+                
+                <div class="grid gap-4">
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <h5 class="font-semibold text-blue-800 mb-2">Improve Your Profile</h5>
+                        <ul class="text-sm space-y-1 text-blue-700">
+                            <li>• Consider supplementary exams to improve marks</li>
+                            <li>• Focus on entrance exam preparation</li>
+                            <li>• Develop relevant skills through online courses</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="bg-green-50 p-4 rounded-lg">
+                        <h5 class="font-semibold text-green-800 mb-2">Related Career Options</h5>
+                        <ul class="text-sm space-y-1 text-green-700">
+                            <li>• Diploma courses in related fields</li>
+                            <li>• Certificate programs</li>
+                            <li>• Alternative degree programs</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="bg-purple-50 p-4 rounded-lg">
+                        <h5 class="font-semibold text-purple-800 mb-2">Long-term Planning</h5>
+                        <ul class="text-sm space-y-1 text-purple-700">
+                            <li>• Build foundation through diploma → degree</li>
+                            <li>• Gain work experience first</li>
+                            <li>• Consider lateral entry options</li>
+                        </ul>
+                    </div>
+                </div>
+            `;
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('careerModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function toggleChat() {
+            const chatWindow = document.getElementById('chatWindow');
+            chatWindow.classList.toggle('hidden');
+        }
+
+        function sendChatMessage() {
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+            
+            if (!message) return;
+            
+            addChatMessage(message, 'user');
+            input.value = '';
+            
+            // Simulate AI response
+            setTimeout(() => {
+                const response = generateAIResponse(message);
+                addChatMessage(response, 'bot');
+            }, 1000);
+        }
+
+        function addChatMessage(message, sender) {
+            const messagesContainer = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            
+            if (sender === 'user') {
+                messageDiv.className = 'chat-bubble bg-blue-600 text-white p-3 rounded-lg ml-auto';
+            } else {
+                messageDiv.className = 'chat-bubble bg-gray-100 p-3 rounded-lg';
+            }
+            
+            messageDiv.innerHTML = `<p class="text-sm">${message}</p>`;
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        function generateAIResponse(message) {
+            const responses = {
+                'eligible': `Based on your marks, you are eligible for ${currentUser.eligiblePaths.join(', ')} streams. Would you like to explore any specific path?`,
+                'engineering': 'Engineering requires strong foundation in PCM. Top exams include JEE Main, JEE Advanced, and various state CETs. The field offers excellent career prospects!',
+                'medicine': 'Medicine requires PCB and NEET qualification. It\'s highly competitive but extremely rewarding. Consider AIIMS and state medical exams too.',
+                'commerce': 'Commerce offers diverse opportunities like CA, CS, MBA, and more. Strong mathematical skills are beneficial for most commerce careers.',
+                'marks': `Your current marks are: Math: ${currentUser.class10Marks.mathematics}%, Science: ${currentUser.class10Marks.science}%. Focus on improving weaker areas!`,
+                'default': 'I\'m here to help with your career planning! Ask me about eligibility, exams, career prospects, or any specific field you\'re interested in.'
+            };
+            
+            const lowerMessage = message.toLowerCase();
+            
+            for (const key in responses) {
+                if (lowerMessage.includes(key)) {
+                    return responses[key];
+                }
+            }
+            
+            return responses.default;
+        }
+
+        function awardPoints(points, reason) {
+            currentUser.points += points;
+            updateUserStats();
+            
+            // Show achievement notification
+            if (reason) {
+                showAchievement(`+${points} XP`, reason);
+            }
+        }
+
+        function updateUserStats() {
+            document.getElementById('userPoints').textContent = `${currentUser.points} XP`;
+            document.getElementById('userBadges').textContent = `${currentUser.badges.length} Badges`;
+        }
+
+        function showAchievement(title, description) {
+            const notification = document.getElementById('achievementNotification');
+            const text = document.getElementById('achievementText');
+            
+            text.innerHTML = `<strong>${title}</strong><br><small>${description}</small>`;
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
